@@ -1,0 +1,66 @@
+CREATE DATABASE SS10_BTTH;
+USE SS10_BTTH;
+-- THAO TÁC 1: THIẾT KẾ BẢNG DỮ LIỆU
+-- BẢNG THÔNG TIN BỆNH NHÂN
+CREATE TABLE PATIENTS (
+    PATIENT_ID VARCHAR(5) PRIMARY KEY,
+    FULL_NAME VARCHAR(100) NOT NULL,
+    ADMISSION_TIME DATETIME DEFAULT NOW()
+);
+-- BẢNG LƯU LẠI THÔNG TIN LỊCH SỬ BỆNH NHÂN
+CREATE TABLE VITALS_LOGS (
+    LOG_ID INT AUTO_INCREMENT PRIMARY KEY,
+    PATIENT_ID VARCHAR(5),
+    HEART_RATE INT CHECK (HEART_RATE > 0),
+    BLOOD_PRESSURE VARCHAR(10),
+    RECORD_TIME DATETIME DEFAULT NOW(),
+    FOREIGN KEY (PATIENT_ID) REFERENCES PATIENTS(PATIENT_ID)
+);
+-- THAO TÁC 2: TỐI ƯU HÓA CÂU LẸNH TRUY VẤN
+-- HỆ THỐNG TRA CỨU NHỊP TIM THEO TỪNG BỆNH NHÂN VÀ THEO THỜI GIAN GẦN NHẤT 
+-- HÃY VIẾT LỆNH 
+-- TẠO MỘT COMPOSITE INDEX TRÊN HAI CỘT PATIENT_ID VÀ RECORD_TIME CỦA BẢNG VITALS_LOGS
+-- ĐỂ TĂNG TỐC ĐỘ LỌC DỮ LIỆU MỚI NHẤT 
+CREATE INDEX IDX_PATIENT_TIME
+ON VITALS_LOGS (PATIENT_ID, RECORD_TIME);
+/*
+Thao tác 3: Xây dựng Dashboard hiển thị 
+Tạo một View có tên ER_Dashboard_View thực hiện các nhiệm vụ:
+	Kết nối (JOIN) bảng bệnh nhân và bảng dữ liệu sinh tồn.
+	Nếu bệnh nhân mới nhập viện chưa có dữ liệu nhịp tim, hiển thị chữ "Pending" thay vì để trống (NULL). (Gợi ý: Dùng hàm COALESCE hoặc IFNULL).
+	Sử dụng CASE WHEN để tạo cột Urgency_Level:
+		Nếu Heart_Rate > 120 hoặc < 50: Hiển thị 'CRITICAL'.
+		Ngược lại: Hiển thị 'STABLE'.
+*/
+CREATE VIEW ER_DASHBOARD_VIEW AS
+SELECT 
+    P.PATIENT_ID,
+    P.FULL_NAME,
+    -- THAY NULL BẰNG 'PENDING'
+    CASE 
+        WHEN V.HEART_RATE IS NULL THEN 'PENDING'
+        ELSE V.HEART_RATE
+    END AS HEART_RATE,
+
+    CASE 
+        WHEN V.BLOOD_PRESSURE IS NULL THEN 'PENDING'
+        ELSE V.BLOOD_PRESSURE
+    END AS BLOOD_PRESSURE,
+    -- PHÂN LOẠI MỨC ĐỘ KHẨN CẤP
+    CASE 
+        WHEN V.HEART_RATE > 120 OR V.HEART_RATE < 50 THEN 'CRITICAL'
+        ELSE 'STABLE'
+    END AS URGENCY_LEVEL
+FROM PATIENTS P
+LEFT JOIN VITALS_LOGS V
+ON P.PATIENT_ID = V.PATIENT_ID;
+/*
+Thao tác 4: Kiểm tra tính bảo mật 
+Hãy thử viết một lệnh UPDATE hoặc INSERT trực tiếp vào ER_Dashboard_View để xem hệ thống có ngăn chặn hành vi thay đổi dữ liệu trên màn hình Dashboard hay không.
+*/
+-- THÊM BỆNH NHÂN
+INSERT INTO PATIENTS (PATIENT_ID, FULL_NAME)
+VALUES ('BN001', 'Nguyen Van A');
+-- INSERT TRỰC TIẾP
+INSERT INTO VITALS_LOGS (PATIENT_ID, HEART_RATE, BLOOD_PRESSURE)
+VALUES ('BN001', 75, '120/80');
